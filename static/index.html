@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Distrak Rutas - Nuevo Panel</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      display: flex;
+      height: 100vh;
+      background: #f7f8fb;
+    }
+    #panel {
+      width: 280px;
+      background: #20232a;
+      color: white;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #panel h2 {
+      text-align: center;
+      font-size: 20px;
+      margin-bottom: 15px;
+      border-bottom: 1px solid #444;
+      padding-bottom: 10px;
+    }
+    label {
+      font-size: 14px;
+      margin-top: 10px;
+      display: block;
+    }
+    select {
+      width: 100%;
+      padding: 6px;
+      margin-top: 5px;
+      border-radius: 5px;
+      border: none;
+      font-size: 14px;
+    }
+    button {
+      margin-top: 15px;
+      padding: 10px;
+      width: 100%;
+      background: #4caf50;
+      border: none;
+      border-radius: 5px;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #43a047;
+    }
+    #grafo {
+      flex: 1;
+      border-left: 2px solid #ccc;
+      height: 100%;
+      background: white;
+    }
+    #resultado {
+      margin-top: 15px;
+      background: #333;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .btn-secundario {
+      background: #2196f3;
+    }
+    .btn-secundario:hover {
+      background: #1976d2;
+    }
+  </style>
+</head>
+<body>
+  <div id="panel">
+    <div>
+      <h2>Rutas Distrak</h2>
+
+      <button class="btn-secundario" onclick="generarGrafo()">🔄 Generar nuevo grafo</button>
+
+      <label>📍 Origen:</label>
+      <select id="origen"></select>
+
+      <label>🟢 Destino 1:</label>
+      <select id="destino1"></select>
+
+      <label>🔴 Destino 2:</label>
+      <select id="destino2"></select>
+
+      <button onclick="calcular()">🚗 Calcular rutas</button>
+
+      <div id="resultado">Esperando selección...</div>
+    </div>
+  </div>
+
+  <div id="grafo"></div>
+
+  <script>
+    let network, data;
+    let nodes = [], edges = [];
+    let origen, destino1, destino2;
+
+    function generarGrafo() {
+      nodes = [
+        {id: 'A', label: 'A', x: -150, y: 0, fixed: true, color: '#FFD54F'},
+        {id: 'B', label: 'B', x: 100, y: -80, fixed: true, color: '#4FC3F7'},
+        {id: 'C', label: 'C', x: 200, y: 80, fixed: true, color: '#4FC3F7'},
+        {id: 'D', label: 'D', x: 0, y: 150, fixed: true, color: '#81C784'},
+        {id: 'E', label: 'E', x: -200, y: 100, fixed: true, color: '#BA68C8'}
+      ];
+
+      edges = [
+        {from: 'A', to: 'B', label: '10', id: 'A-B'},
+        {from: 'A', to: 'D', label: '20', id: 'A-D'},
+        {from: 'A', to: 'E', label: '5', id: 'A-E'},
+        {from: 'E', to: 'C', label: '15', id: 'E-C'},
+        {from: 'B', to: 'C', label: '5', id: 'B-C'},
+        {from: 'C', to: 'D', label: '7', id: 'C-D'},
+        {from: 'D', to: 'E', label: '10', id: 'D-E'}
+      ];
+
+      const container = document.getElementById('grafo');
+      data = { 
+        nodes: new vis.DataSet(nodes), 
+        edges: new vis.DataSet(edges)
+      };
+
+      const options = {
+        physics: false,
+        interaction: { dragNodes: false },
+        edges: { smooth: false }
+      };
+
+      if (network) network.destroy();
+      network = new vis.Network(container, data, options);
+
+      llenarSelects(['A', 'B', 'C', 'D', 'E']);
+      document.getElementById("resultado").innerText = "Grafo generado.";
+    }
+
+    function llenarSelects(nodos) {
+      ['origen', 'destino1', 'destino2'].forEach(id => {
+        const select = document.getElementById(id);
+        select.innerHTML = nodos.map(n => `<option value="${n}">${n}</option>`).join('');
+      });
+    }
+
+    async function calcular() {
+      origen = document.getElementById("origen").value;
+      destino1 = document.getElementById("destino1").value;
+      destino2 = document.getElementById("destino2").value;
+
+      if (!origen || !destino1 || !destino2) {
+        alert("Selecciona origen y destinos.");
+        return;
+      }
+
+      try {
+        document.getElementById("resultado").innerText = "Calculando rutas...";
+
+        const response = await axios.post("/calcular-rutas", {
+          origen: origen,
+          destino1: destino1,
+          destino2: destino2
+        });
+
+        const ruta1 = response.data.ruta1;
+        const ruta2 = response.data.ruta2;
+
+        const texto = `
+          🟢 <b>Ruta 1 (${origen} → ${destino1})</b>: ${ruta1.camino.join(" → ")} (Costo: ${ruta1.costo})<br>
+          🔴 <b>Ruta 2 (${origen} → ${destino2})</b>: ${ruta2.camino.join(" → ")} (Costo: ${ruta2.costo})
+        `;
+
+        document.getElementById("resultado").innerHTML = texto;
+        resaltarRutas(ruta1.camino, ruta2.camino);
+
+      } catch (error) {
+        document.getElementById("resultado").innerText =
+          "Error al calcular rutas: " + (error.response?.data?.error || error.message);
+      }
+    }
+
+    function resaltarRutas(r1, r2) {
+      edges.forEach(e => {
+        data.edges.update({id: e.id, color: '#2B7CE9', width: 1});
+      });
+
+      const pintar = (ruta, color) => {
+        for (let i = 0; i < ruta.length - 1; i++) {
+          const from = ruta[i];
+          const to = ruta[i + 1];
+          const id1 = `${from}-${to}`;
+          const id2 = `${to}-${from}`;
+          const edge = data.edges.get(id1) || data.edges.get(id2);
+          if (edge) data.edges.update({id: edge.id, color, width: 4});
+        }
+      };
+
+      pintar(r1, 'lime');
+      pintar(r2, 'red');
+    }
+
+    window.onload = generarGrafo;
+  </script>
+</body>
+</html>
